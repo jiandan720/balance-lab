@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>数值平衡模拟台 Balance Lab</title>
+<style>
+* { box-sizing: border-box;}
+:root{
+--bg:#0d1117; --panel:#151b24; --panel2:#1a222e; --line:#26303e;
+--text:#e6edf3; --muted:#8b98a9; --faint:#5c6a7a;
+--accent:#f0a832; --accent2:#3fb6a8; --danger:#e5534b; --blue:#58a6ff;
+--mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+}
+html{ background:var(--bg);}
+body{
+margin:0; background:
+radial-gradient(900px 420px at 85% -10%, rgba(240,168,50,.07), transparent 60%),
+radial-gradient(700px 500px at -10% 30%, rgba(63,182,168,.05), transparent 60%),
+var(--bg);
+color:var(--text);
+font-family:-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+}
+.wrap{ max-width:1180px; margin:0 auto; padding:28px 20px 48px;}
+
+header{ display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px 22px; margin-bottom:20px;}
+h1{ font-size:30px; margin:0; letter-spacing:.5px; font-weight:750;}
+h1 .en{ color:var(--accent); font-family:var(--mono); font-size:19px; font-weight:600; margin-left:10px; letter-spacing:1px;}
+@media (max-width:640px){h1{font-size:25px;}h1 .en{display:block;margin:4px 0 0;font-size:15px;}}
+.sub{ color:var(--muted); font-size:14px; margin:0; line-height:1.6; max-width:640px;}
+
+.presets{ display:flex; flex-wrap:wrap; gap:10px; margin-bottom:18px;}
+.preset{
+appearance:none; border:1px solid var(--line); background:var(--panel); color:var(--text);
+border-radius:12px; padding:10px 16px; min-height:44px; cursor:pointer; text-align:left;
+font:inherit; transition:border-color .15s, background .15s;
+}
+.preset b{ display:block; font-size:15px;}
+.preset span{ display:block; font-size:12px; color:var(--muted); margin-top:2px;}
+.preset:hover{ border-color:var(--faint);}
+.preset.active{ border-color:var(--accent); background:rgba(240,168,50,.09);}
+.preset.active b{ color:var(--accent);}
+
+.grid{ display:grid; grid-template-columns:360px 1fr; gap:18px; align-items:start;}
+@media (max-width:860px){.grid{ grid-template-columns:1fr;}}
+.panel{ background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:20px;}
+.panel h2{ font-size:14px; margin:0 0 16px; color:var(--muted); font-weight:650; letter-spacing:2px;}
+.group-label{ font-size:12px; color:var(--faint); letter-spacing:2px; margin:18px 0 4px;}
+.group-label:first-of-type{ margin-top:0;}
+
+.ctl{ padding:7px 0 3px;}
+.ctl-head{ display:flex; align-items:center; justify-content:space-between; gap:10px;}
+.ctl label{ font-size:14px;}
+.val{ display:flex; align-items:center; gap:3px; font-family:var(--mono); font-size:14px; color:var(--accent);}
+.val input{
+width:74px; background:var(--panel2); border:1px solid var(--line); border-radius:8px;
+color:var(--accent); font-family:var(--mono); font-size:14px; text-align:right;
+padding:5px 7px; min-height:32px;
+}
+.val input:focus{ outline:1px solid var(--accent); border-color:var(--accent);}
+.val .unit{ color:var(--faint); font-size:12px; width:14px;}
+input[type=range]{
+-webkit-appearance:none; appearance:none; width:100%; height:36px; background:transparent; cursor:pointer; margin:0;
+}
+input[type=range]::-webkit-slider-runnable-track{ height:5px; border-radius:3px;
+background:linear-gradient(to right, var(--accent) var(--fill,50%), #2a3543 var(--fill,50%));}
+input[type=range]::-webkit-slider-thumb{ -webkit-appearance:none; width:20px; height:20px; border-radius:50%;
+background:#fff; border:3px solid var(--accent); margin-top:-7.5px; box-shadow:0 2px 8px rgba(0,0,0,.5);}
+input[type=range]::-moz-range-track{ height:5px; border-radius:3px; background:#2a3543;}
+input[type=range]::-moz-range-progress{ height:5px; border-radius:3px; background:var(--accent);}
+input[type=range]::-moz-range-thumb{ width:14px; height:14px; border-radius:50%; background:#fff; border:3px solid var(--accent);}
+
+.kpis{ display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:18px;}
+@media (max-width:640px){.kpis{ grid-template-columns:repeat(2,1fr);}}
+.kpi{ background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:16px;}
+.kpi .k-label{ font-size:12.5px; color:var(--muted); letter-spacing:1px;}
+.kpi .k-num{ font-family:var(--mono); font-size:30px; font-weight:700; margin:6px 0 2px; line-height:1.1;}
+.kpi .k-num small{ font-size:14px; color:var(--muted); font-weight:500;}
+.kpi .k-note{ font-size:12px; color:var(--faint); line-height:1.5;}
+.kpi.hl .k-num{ color:var(--accent);}
+.kpi.teal .k-num{ color:var(--accent2);}
+
+.chart-head{ display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:6px 16px;}
+.chart-head h2{ margin-bottom:4px;}
+.legend{ font-size:12px; color:var(--muted); font-family:var(--mono);}
+.legend .sw{ display:inline-block; width:14px; height:3px; vertical-align:middle; margin:0 5px 2px 12px; border-radius:2px;}
+canvas{ width:100%; height:250px; display:block;}
+.axis-note{ display:flex; justify-content:space-between; font-size:11.5px; color:var(--faint); font-family:var(--mono); margin-top:2px;}
+
+.stats{ display:grid; grid-template-columns:repeat(4,1fr); gap:12px 18px; margin-top:16px;}
+@media (max-width:640px){.stats{ grid-template-columns:repeat(2,1fr);}}
+.stat{ border-top:1px solid var(--line); padding-top:10px;}
+.stat .s-label{ font-size:12px; color:var(--muted);}
+.stat .s-num{ font-family:var(--mono); font-size:17px; margin-top:3px;}
+
+.insight{
+margin-top:18px; background:rgba(63,182,168,.08); border:1px solid rgba(63,182,168,.3);
+border-radius:12px; padding:13px 16px; font-size:14px; line-height:1.65;
+}
+.insight b{ color:var(--accent2);}
+
+.formula{ margin-top:18px;}
+.formula code{
+display:block; font-family:var(--mono); font-size:13.5px; line-height:2; color:var(--text);
+background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:14px 18px;
+overflow-wrap:anywhere;
+}
+.formula code .c{ color:var(--faint);}
+.formula code .a{ color:var(--accent);}
+.formula p{ color:var(--muted); font-size:13px; line-height:1.7; margin:12px 2px 0;}
+
+.actions{ display:flex; flex-wrap:wrap; gap:10px; margin-top:18px;}
+.btn{
+appearance:none; font:inherit; font-size:14px; min-height:44px; padding:10px 18px; border-radius:12px;
+border:1px solid var(--line); background:var(--panel2); color:var(--text); cursor:pointer;
+}
+.btn:hover{ border-color:var(--faint);}
+.btn.primary{ background:var(--accent); border-color:var(--accent); color:#1a1206; font-weight:700;}
+.seed-note{ align-self:center; font-size:12.5px; color:var(--faint); font-family:var(--mono);}
+
+footer{ margin-top:26px; color:var(--faint); font-size:12.5px; line-height:1.7;}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<div>
+<h1>数值平衡模拟台<span class="en">BALANCE LAB</span></h1>
+</div>
+<p class="sub">回合制战斗数值调参工具：拖动参数，实时用蒙特卡洛模拟 2000 场战斗，看期望伤害、击杀回合与伤害分布，判断一套配装是稳、是赌，还是根本打不死。</p>
+</header>
+
+<div class="presets" id="presets" role="group" aria-label="流派预设"></div>
+
+<div class="grid">
+<section class="panel" aria-label="参数">
+<h2>参 数</h2>
+<div id="controls"></div>
+<div class="actions">
+<button class="btn primary" id="rerun" type="button">重新模拟</button>
+<button class="btn" id="copy" type="button">复制结果摘要</button>
+<span class="seed-note" id="seedNote"></span>
+</div>
+</section>
+
+<div>
+<div class="kpis">
+<div class="kpi hl">
+<div class="k-label">期望单回合伤害</div>
+<div class="k-num" id="kDmg">—</div>
+<div class="k-note" id="kDmgNote">—</div>
+</div>
+<div class="kpi">
+<div class="k-label">平均击杀回合</div>
+<div class="k-num" id="kRounds">—</div>
+<div class="k-note" id="kRoundsNote">—</div>
+</div>
+<div class="kpi teal">
+<div class="k-label">20 回合内击杀率</div>
+<div class="k-num" id="kKill20">—</div>
+<div class="k-note" id="kKill20Note">—</div>
+</div>
+<div class="kpi">
+<div class="k-label">暴击贡献占比</div>
+<div class="k-num" id="kCrit">—</div>
+<div class="k-note" id="kCritNote">—</div>
+</div>
+</div>
+
+<section class="panel" aria-label="单回合伤害分布">
+<div class="chart-head">
+<h2>单回合伤害分布</h2>
+<div class="legend">
+<span class="sw" style="background:var(--accent)"></span>期望
+<span class="sw" style="background:var(--blue)"></span>中位数 P50
+</div>
+</div>
+<canvas id="chart" aria-label="单回合伤害分布柱状图"></canvas>
+<div class="axis-note"><span id="axisMin">0</span><span>单回合伤害 →</span><span id="axisMax">—</span></div>
+
+<div class="stats">
+<div class="stat"><div class="s-label">伤害 P10 / P90</div><div class="s-num" id="sP">—</div></div>
+<div class="stat"><div class="s-label">波动系数 CV</div><div class="s-num" id="sCv">—</div></div>
+<div class="stat"><div class="s-label">空过回合占比（未命中）</div><div class="s-num" id="sMiss">—</div></div>
+<div class="stat"><div class="s-label">击杀回合 P10 / P90</div><div class="s-num" id="sRoundsP">—</div></div>
+</div>
+
+<div class="insight" id="insight"></div>
+</section>
+
+<section class="panel formula" aria-label="伤害公式">
+<h2>伤 害 公 式</h2>
+<code>
+基础伤害 = 攻击力 × 技能倍率 × <span class="a">100 / (100 + 目标防御)</span><br>
+每段伤害 = 基础伤害 × <span class="a">U(1 − 浮动, 1 + 浮动)</span>，暴击时再 × 暴击伤害<br>
+<span class="c">// 先判定命中，未命中整回合为 0；连击触发时追加第二段，为基础伤害的 60%，每段独立判定浮动与暴击</span><br>
+期望伤害 = 基础伤害 × 命中率 × (1 + 暴击率 × (暴击伤害 − 1)) × (1 + 连击率 × 0.6)
+</code>
+<p>防御采用递减收益模型：防御从 0 堆到 100 减伤 50%，再堆到 300 只减伤 75%——越堆越不划算，避免坦克无限叠防。期望公式给出理论均值，蒙特卡洛模拟则给出真实分布：同样的期望，暴击流的 P10 可能只有稳定流的一半，这正是调参时只看均值会踩的坑。</p>
+</section>
+</div>
+</div>
+
+<footer>模拟口径：2000 场战斗（单场上限 100 回合）+ 20000 次单回合采样。每次拖动参数即重新模拟；「重新模拟」换一组随机数验证结果是否稳定。纯前端计算，无数据上传。</footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+var PARAMS = [
+{ group:"攻击方"},
+{ key:"atk", label:"攻击力", min:100, max:5000, step:10, def:1500, unit:""},
+{ key:"skill", label:"技能倍率", min:50, max:500, step:5, def:200, unit:"%"},
+{ key:"hit", label:"命中率", min:50, max:100, step:1, def:95, unit:"%"},
+{ key:"crit", label:"暴击率", min:0, max:100, step:1, def:25, unit:"%"},
+{ key:"critDmg",label:"暴击伤害", min:100, max:400, step:5, def:180, unit:"%"},
+{ key:"combo", label:"连击概率", min:0, max:80, step:1, def:20, unit:"%"},
+{ key:"float", label:"伤害浮动", min:0, max:40, step:1, def:10, unit:"%"},
+{ group:"目标"},
+{ key:"def", label:"目标防御", min:0, max:2000, step:10, def:300, unit:""},
+{ key:"hp", label:"目标生命", min:1000, max:60000, step:100, def:6000, unit:""}
+];
+
+var PRESETS = [
+{ name:"爆发流", desc:"高暴击 · 吃脸", values:{atk:1600,skill:230,hit:88,crit:40,critDmg:200,combo:10,float:15,def:350,hp:6500}},
+{ name:"稳定流", desc:"高命中 · 低浮动", values:{atk:1700,skill:210,hit:98,crit:15,critDmg:150,combo:25,float:5,def:350,hp:6500}},
+{ name:"坦克战", desc:"高防高血 · 磨血", values:{atk:1500,skill:200,hit:95,crit:20,critDmg:160,combo:15,float:10,def:900,hp:5500}},
+{ name:"玻璃大炮", desc:"极攻低命 · 一波流", values:{atk:2600,skill:320,hit:75,crit:60,critDmg:280,combo:5,float:25,def:150,hp:18000}}
+];
+
+var state = {};
+PARAMS.forEach(function(p){ if(p.key) state[p.key] = p.def;});
+
+// ---------- controls ----------
+var controlsEl = document.getElementById("controls");
+var sliders = {}, inputs = {};
+PARAMS.forEach(function(p){
+if(p.group){
+var g = document.createElement("div");
+g.className = "group-label"; g.textContent = p.group;
+controlsEl.appendChild(g); return;
+}
+var wrap = document.createElement("div"); wrap.className = "ctl";
+wrap.innerHTML =
+'<div class="ctl-head"><label for="r-'+p.key+'">'+p.label+'</label>' +
+'<span class="val"><input id="n-'+p.key+'" type="number" min="'+p.min+'" max="'+p.max+'" step="'+p.step+'" value="'+p.def+'" aria-label="'+p.label+'数值"><span class="unit">'+p.unit+'</span></span></div>' +
+'<input id="r-'+p.key+'" type="range" min="'+p.min+'" max="'+p.max+'" step="'+p.step+'" value="'+p.def+'" aria-label="'+p.label+'">';
+controlsEl.appendChild(wrap);
+sliders[p.key] = wrap.querySelector('input[type=range]');
+inputs[p.key] = wrap.querySelector('input[type=number]');
+sliders[p.key].addEventListener("input", function(){
+state[p.key] = parseFloat(this.value);
+inputs[p.key].value = this.value;
+paintFill(p); clearActivePreset(); schedule();
+});
+inputs[p.key].addEventListener("change", function(){
+var v = parseFloat(this.value);
+if(isNaN(v)) v = p.def;
+v = Math.min(p.max, Math.max(p.min, v));
+state[p.key] = v; this.value = v; sliders[p.key].value = v;
+paintFill(p); clearActivePreset(); schedule();
+});
+});
+function paintFill(p){
+var pct = (state[p.key] - p.min) / (p.max - p.min) * 100;
+sliders[p.key].style.setProperty("--fill", pct + "%");
+}
+PARAMS.forEach(function(p){ if(p.key) paintFill(p);});
+
+// ---------- presets ----------
+var presetsEl = document.getElementById("presets");
+var presetBtns = PRESETS.map(function(pr){
+var b = document.createElement("button");
+b.type = "button"; b.className = "preset";
+b.innerHTML = "<b>"+pr.name+"</b><span>"+pr.desc+"</span>";
+b.addEventListener("click", function(){
+Object.keys(pr.values).forEach(function(k){ state[k] = pr.values[k];});
+PARAMS.forEach(function(p){
+if(!p.key) return;
+sliders[p.key].value = state[p.key];
+inputs[p.key].value = state[p.key];
+paintFill(p);
+});
+presetBtns.forEach(function(x){ x.classList.remove("active");});
+b.classList.add("active");
+run();
+});
+presetsEl.appendChild(b);
+return b;
+});
+function clearActivePreset(){ presetBtns.forEach(function(x){ x.classList.remove("active");});}
+
+// ---------- simulation ----------
+function baseDamage(){
+return state.atk * (state.skill/100) * 100 / (100 + state.def);
+}
+// one segment; returns [damage, critExtra]
+function segment(base, scale){
+var f = state.float/100;
+var dmg = base * scale * (1 - f + Math.random() * 2 * f);
+var extra = 0;
+if(Math.random() * 100 < state.crit){
+extra = dmg * (state.critDmg/100 - 1);
+dmg += extra;
+}
+return [dmg, extra];
+}
+// one round; returns [damage, critExtra, missed]
+function oneRound(base){
+if(Math.random() * 100 >= state.hit) return [0, 0, true];
+var s1 = segment(base, 1), dmg = s1[0], extra = s1[1];
+if(Math.random() * 100 < state.combo){
+var s2 = segment(base, 0.6);
+dmg += s2[0]; extra += s2[1];
+}
+return [dmg, extra, false];
+}
+
+var last = null, runCount = 0;
+function simulate(){
+var base = baseDamage();
+var BATTLES = 2000, MAX_ROUNDS = 100, SAMPLES = 20000;
+
+var killRounds = [], kill20 = 0, unkilled = 0;
+for(var i=0;i<BATTLES;i++){
+var hpLeft = state.hp, rounds = MAX_ROUNDS, killed = false;
+for(var r=1;r<=MAX_ROUNDS;r++){
+hpLeft -= oneRound(base)[0];
+if(hpLeft <= 0){ rounds = r; killed = true; break;}
+}
+if(!killed) unkilled++;
+if(killed && rounds <= 20) kill20++;
+killRounds.push(rounds);
+}
+
+var samples = new Float64Array(SAMPLES);
+var total = 0, critExtra = 0, misses = 0;
+for(var j=0;j<SAMPLES;j++){
+var res = oneRound(base);
+samples[j] = res[0]; total += res[0]; critExtra += res[1];
+if(res[2]) misses++;
+}
+var mean = total / SAMPLES;
+var varSum = 0;
+for(var k=0;k<SAMPLES;k++){ var d = samples[k] - mean; varSum += d*d;}
+var sd = Math.sqrt(varSum / SAMPLES);
+
+var sorted = Array.prototype.slice.call(samples).sort(function(a,b){return a-b;});
+var sortedRounds = killRounds.slice().sort(function(a,b){return a-b;});
+function pct(arr, q){ return arr[Math.min(arr.length-1, Math.floor(q * arr.length))];}
+
+var theory = base * (state.hit/100)
+* (1 + (state.crit/100) * (state.critDmg/100 - 1))
+* (1 + (state.combo/100) * 0.6);
+
+return {
+base: base, mean: mean, theory: theory, sd: sd,
+cv: mean > 0? sd / mean: 0,
+p10: pct(sorted,.10), p50: pct(sorted,.50), p90: pct(sorted,.90),
+missRate: misses / SAMPLES,
+critShare: total > 0? critExtra / total: 0,
+avgRounds: killRounds.reduce(function(a,b){return a+b;},0) / BATTLES,
+roundsP10: pct(sortedRounds,.10), roundsP90: pct(sortedRounds,.90),
+kill20Rate: kill20 / BATTLES, unkilledRate: unkilled / BATTLES,
+samples: samples
+};
+}
+
+// ---------- rendering ----------
+function fmt(n){ return Math.round(n).toLocaleString("zh-CN");}
+function pct1(x){ return (x*100).toFixed(1) + "%";}
+
+function render(r){
+document.getElementById("kDmg").innerHTML = fmt(r.mean);
+document.getElementById("kDmgNote").textContent = "理论期望 " + fmt(r.theory) + " · 基础伤害 " + fmt(r.base);
+document.getElementById("kRounds").innerHTML = r.avgRounds.toFixed(1) + "<small> 回合</small>";
+document.getElementById("kRoundsNote").textContent =
+r.unkilledRate > 0.005? pct1(r.unkilledRate) + " 的战斗 100 回合未击杀": "2000 场全部完成击杀";
+document.getElementById("kKill20").textContent = pct1(r.kill20Rate);
+document.getElementById("kKill20Note").textContent =
+r.kill20Rate >= 0.95? "节奏健康，基本稳过":
+r.kill20Rate >= 0.6? "有翻车概率，看脸成分不低": "多数战斗拖过 20 回合";
+document.getElementById("kCrit").textContent = pct1(r.critShare);
+document.getElementById("kCritNote").textContent =
+r.critShare >= 0.35? "输出高度依赖暴击":
+r.critShare >= 0.15? "暴击是重要但非唯一来源": "输出主要来自基础伤害";
+
+document.getElementById("sP").textContent = fmt(r.p10) + " / " + fmt(r.p90);
+document.getElementById("sCv").textContent = r.cv.toFixed(2) +
+(r.cv < 0.35? " · 稳定": r.cv < 0.65? " · 中等": " · 高波动");
+document.getElementById("sMiss").textContent = pct1(r.missRate);
+document.getElementById("sRoundsP").textContent = r.roundsP10 + " / " + r.roundsP90 + " 回合";
+
+document.getElementById("insight").innerHTML = "<b>平衡诊断：</b>" + diagnose(r);
+drawChart(r);
+}
+
+function diagnose(r){
+var notes = [];
+if(r.kill20Rate < 0.5) notes.push("20 回合击杀率只有 " + pct1(r.kill20Rate) + "，目标过肉或输出不足，玩家大概率打到耐心耗尽——先降生命/防御或抬技能倍率");
+else if(r.avgRounds <= 3) notes.push("平均 " + r.avgRounds.toFixed(1) + " 回合结束战斗，回合制博弈还没展开就结束了，考虑抬目标生命给机制留出表演空间");
+else if(r.avgRounds >= 15) notes.push("平均 " + r.avgRounds.toFixed(1) + " 回合偏拖沓，回合制单场超过 15 回合容易疲劳，可小幅抬输出或降血量");
+else notes.push("平均 " + r.avgRounds.toFixed(1) + " 回合击杀，节奏落在回合制舒适区");
+
+if(r.cv >= 0.65) notes.push("波动系数 " + r.cv.toFixed(2) + " 很高，P10 只有 " + fmt(r.p10) + "，体验上是「要么秒、要么刮」，适合赌狗流但不适合做主线门槛");
+else if(r.cv < 0.3) notes.push("波动系数仅 " + r.cv.toFixed(2) + "，每回合伤害很可预测，适合做教学关与挂机刷取");
+
+if(r.missRate >= 0.15) notes.push("空过回合占 " + pct1(r.missRate) + "，未命中是回合制里最伤体验的随机，命中低于 85% 建议配保底机制");
+if(r.critShare >= 0.4) notes.push("暴击贡献 " + pct1(r.critShare) + " 的总伤害，堆暴伤的收益会碾压其他词条，注意防单属性通吃");
+return notes.join("；") + "。";
+}
+
+function drawChart(r){
+var canvas = document.getElementById("chart");
+var dpr = window.devicePixelRatio || 1;
+var w = canvas.clientWidth, h = canvas.clientHeight;
+canvas.width = w * dpr; canvas.height = h * dpr;
+var ctx = canvas.getContext("2d");
+ctx.scale(dpr, dpr);
+ctx.clearRect(0, 0, w, h);
+
+var samples = r.samples, max = 0;
+for(var i=0;i<samples.length;i++) if(samples[i] > max) max = samples[i];
+max = Math.max(max, r.mean * 1.2, 1);
+
+var BINS = 30, bins = new Array(BINS).fill(0);
+for(var j=0;j<samples.length;j++){
+var idx = Math.min(BINS-1, Math.floor(samples[j] / max * BINS));
+bins[idx]++;
+}
+var binMax = Math.max.apply(null, bins);
+var padT = 14, padB = 6, plotH = h - padT - padB;
+var binW = w / BINS;
+
+// gridlines
+ctx.strokeStyle = "rgba(139,152,169,.14)"; ctx.lineWidth = 1;
+[0.25, 0.5, 0.75].forEach(function(f){
+var y = padT + plotH * (1 - f);
+ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+});
+
+for(var b=0;b<BINS;b++){
+var bh = bins[b] / binMax * plotH;
+var x = b * binW;
+var isZeroBin = b === 0;
+ctx.fillStyle = isZeroBin && r.missRate > 0.02? "rgba(229,83,75,.75)": "rgba(240,168,50,.78)";
+var bw = Math.max(2, binW - 2);
+ctx.beginPath();
+if(ctx.roundRect) ctx.roundRect(x + 1, padT + plotH - bh, bw, bh, [3,3,0,0]);
+else ctx.rect(x + 1, padT + plotH - bh, bw, bh);
+ctx.fill();
+}
+
+function marker(value, color, label, labelY){
+var x = value / max * w;
+ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.setLineDash([5,4]);
+ctx.beginPath(); ctx.moveTo(x, 4); ctx.lineTo(x, padT + plotH); ctx.stroke();
+ctx.setLineDash([]);
+ctx.fillStyle = color; ctx.font = "12px " + getComputedStyle(document.body).getPropertyValue("--mono");
+var tw = ctx.measureText(label).width;
+ctx.fillText(label, Math.min(Math.max(x + 5, 2), w - tw - 2), labelY);
+}
+marker(r.p50, "#58a6ff", "P50 " + fmt(r.p50), 30);
+marker(r.mean, "#f0a832", "期望 " + fmt(r.mean), 14);
+
+document.getElementById("axisMax").textContent = fmt(max);
+}
+
+var rafId = null;
+function schedule(){
+if(rafId) cancelAnimationFrame(rafId);
+rafId = requestAnimationFrame(function(){ rafId = null; run();});
+}
+function run(){
+runCount++;
+last = simulate();
+render(last);
+document.getElementById("seedNote").textContent = "第 " + runCount + " 次模拟";
+}
+
+document.getElementById("rerun").addEventListener("click", run);
+document.getElementById("copy").addEventListener("click", function(){
+if(!last) return;
+var btn = this;
+var text =
+"攻击" + state.atk + " 技能" + state.skill + "% 命中" + state.hit +
+"% 暴击" + state.crit + "%/" + state.critDmg + "% 连击" + state.combo + "% 浮动±" + state.float +
+"% ｜ 目标防御" + state.def + " 生命" + state.hp + "\n" +
+"期望单回合伤害 " + fmt(last.mean) + "（理论 " + fmt(last.theory) + "），平均击杀 " +
+last.avgRounds.toFixed(1) + " 回合，20回合内击杀率 " + pct1(last.kill20Rate) +
+"，暴击贡献 " + pct1(last.critShare) + "，伤害P10/P90 " + fmt(last.p10) + "/" + fmt(last.p90) + "。";
+function done(){ btn.textContent = "已复制"; setTimeout(function(){ btn.textContent = "复制结果摘要";}, 1600);}
+if(navigator.clipboard && navigator.clipboard.writeText){
+navigator.clipboard.writeText(text).then(done, function(){ fallback();});
+} else fallback();
+function fallback(){
+var ta = document.createElement("textarea");
+ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+document.body.appendChild(ta); ta.select();
+try{ document.execCommand("copy"); done();}catch(e){ btn.textContent = "复制失败";}
+document.body.removeChild(ta);
+}
+});
+
+var resizeTimer = null;
+window.addEventListener("resize", function(){
+clearTimeout(resizeTimer);
+resizeTimer = setTimeout(function(){ if(last) drawChart(last);}, 120);
+});
+
+run();
+})();
+</script>
+</body>
+</html>
